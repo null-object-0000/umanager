@@ -622,6 +622,27 @@
       }
     },
     {
+      "applicationId": "orca-ide",
+      "packageName": "orca-ide",
+      "displayName": "Orca",
+      "vendor": "Stably AI",
+      "architecture": "amd64",
+      "description": "开源 AI 编程工作台，可在独立的 Git worktree 中并行运行 Claude Code、Codex 等编程智能体，集中管理终端和代码审查。",
+      "homepage": "https://orca.dev/",
+      "icon": "orca-ide",
+      "accentColor": "#2563eb",
+      "removable": true,
+      "source": {
+        "kind": "releaseApi",
+        "releaseApiUrl": "https://api.github.com/repos/stablyai/orca/releases/latest",
+        "releaseApiHosts": ["api.github.com"],
+        "assetNamePattern": "orca-ide_{tagVersion}_amd64.deb",
+        "stripTagPrefix": "v",
+        "assetDownloadHosts": ["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"],
+        "allowPrerelease": false
+      }
+    },
+    {
       "applicationId": "cursor",
       "packageName": "cursor",
       "displayName": "Cursor",
