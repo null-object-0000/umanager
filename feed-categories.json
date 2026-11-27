@@ -49,6 +49,7 @@
       "claude-desktop": "ai-tools",
       "t3code": "ai-tools",
       "paseo": "ai-tools",
+      "orca-ide": "ai-tools",
       "cursor": "dev-tools",
       "docker-desktop": "dev-tools",
       "workbuddy": "ai-tools",
