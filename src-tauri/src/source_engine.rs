@@ -487,7 +487,8 @@ fn result_from_verified(
 /// Resolve the download URL to actually fetch: re-fetch the version endpoint if
 /// `resolve_at_download` is set (Feishu's links expire), then apply any URL
 /// signing step (QQ). Other sources return the URL unchanged.
-async fn resolve_download_url(app: &Application, raw_url: &str) -> Result<String, String> {
+async fn resolve_download_url(app: &Application, plan: &DownloadPlan) -> Result<String, String> {
+    let raw_url = &plan.download_url;
     let SourceSpec::VersionEndpoint {
         version_endpoint_url,
         version_endpoint_hosts,
@@ -500,10 +501,10 @@ async fn resolve_download_url(app: &Application, raw_url: &str) -> Result<String
         ..
     } = &app.source
     else {
-        return Ok(raw_url.to_owned());
+        return Ok(raw_url.clone());
     };
 
-    let mut url = raw_url.to_owned();
+    let mut url = raw_url.clone();
     if *resolve_at_download {
         url = re_resolve_endpoint_url(
             version_endpoint_url,
@@ -513,6 +514,12 @@ async fn resolve_download_url(app: &Application, raw_url: &str) -> Result<String
             download_url_field,
         )
         .await?;
+        if !same_artifact_path(raw_url, &url) {
+            return Err(format!(
+                "{} 官网返回的下载地址与签名源中版本 {} 的记录不一致。请在设置中刷新软件信息源后重试。",
+                app.display_name, plan.version
+            ));
+        }
     }
     if let Some(sign_config) = sign {
         url = sign_url(sign_config, &url).await?;
@@ -522,6 +529,15 @@ async fn resolve_download_url(app: &Application, raw_url: &str) -> Result<String
         return Err("下载地址不属于允许域名".to_owned());
     }
     Ok(url)
+}
+
+// Expiring links can rotate the CDN host and signature for the same object.
+// A different path can point to a different release or build.
+fn same_artifact_path(feed_url: &str, resolved_url: &str) -> bool {
+    match (url::Url::parse(feed_url), url::Url::parse(resolved_url)) {
+        (Ok(feed), Ok(resolved)) => feed.path() == resolved.path(),
+        _ => false,
+    }
 }
 
 /// `md5QuerySign`: sign the URL locally as
@@ -801,7 +817,7 @@ async fn download_blob_file(
         .into_iter()
         .map(str::to_owned)
         .collect::<Vec<_>>();
-    let download_url = resolve_download_url(app, &plan.download_url).await?;
+    let download_url = resolve_download_url(app, plan).await?;
     download_blob_file_at(app, plan, path, progress, cancel, &download_url, &download_hosts, Duration::from_secs(30 * 60)).await
 }
 
@@ -1161,6 +1177,23 @@ fn unix_timestamp() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn refreshed_download_link_keeps_the_signed_artifact_path() {
+        let original = "https://lf9-ug-sign.feishucdn.com/ee-appcenter/build1/Feishu-8.4.13.deb?x-expires=1";
+        assert!(same_artifact_path(
+            original,
+            "https://lf6-ug-sign.feishucdn.com/ee-appcenter/build1/Feishu-8.4.13.deb?x-expires=2"
+        ));
+        assert!(!same_artifact_path(
+            original,
+            "https://lf6-ug-sign.feishucdn.com/ee-appcenter/build2/Feishu-7.72.23.deb?x-expires=2"
+        ));
+        assert!(!same_artifact_path(
+            original,
+            "https://lf6-ug-sign.feishucdn.com/ee-appcenter/build2/Feishu-8.4.13.deb?x-expires=2"
+        ));
+    }
 
     #[test]
     fn host_allowed_exact_plus_documented_subdomain_exception() {

@@ -1395,7 +1395,13 @@ async function versionEndpointEntry(app, source, previousEntry) {
   let debPath;
   let controlVersion;
   try {
-    debPath = await downloadTempFallback(app.applicationId, download, source.gatewayUrl);
+    debPath = await downloadTempFallback(app.applicationId, download, source.gatewayUrl).catch((error) => {
+      // An interrupted CDN response must not strand clients on an expired link
+      // when the vendor has already switched the package served by its endpoint.
+      if (!source.resolveAtDownload || !(error instanceof TypeError)) throw error;
+      log(`  ↻ ${app.applicationId} 安装包传输中断，重试一次`);
+      return downloadTempFallback(app.applicationId, download, source.gatewayUrl);
+    });
     controlVersion = debControlField(debPath, "Version");
   } catch (error) {
     fail(app.applicationId, `读取安装包控制信息失败：${error.message}`);
