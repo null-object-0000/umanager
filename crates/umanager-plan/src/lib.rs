@@ -5,6 +5,7 @@ use sha2::{Digest, Sha256};
 
 pub const PLAN_SCHEMA_VERSION: u8 = 3;
 pub const MAX_PLAN_LIFETIME_SECONDS: u64 = 15 * 60;
+pub const DPKG_LOCK_BUSY_ERROR: &str = "dpkg-lock-busy";
 const MAX_CATALOG_AUTH_BYTES: usize = 256 * 1024;
 
 /// A non-central source feed reference carried in a v3 plan, endorsed by the

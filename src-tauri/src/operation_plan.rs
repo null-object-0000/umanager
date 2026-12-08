@@ -11,8 +11,8 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use umanager_catalog::{Application, Catalog};
 use umanager_plan::{
-    MAX_PLAN_LIFETIME_SECONDS, OperationAction, OperationPlan, PLAN_SCHEMA_VERSION, PlanPayload,
-    RemovalAction, RemovalPlan, RemovalPlanPayload,
+    DPKG_LOCK_BUSY_ERROR, MAX_PLAN_LIFETIME_SECONDS, OperationAction, OperationPlan,
+    PLAN_SCHEMA_VERSION, PlanPayload, RemovalAction, RemovalPlan, RemovalPlanPayload,
 };
 
 // Serialize all in-app .deb mutations, including batch execution. The system
@@ -582,7 +582,9 @@ pub(crate) fn run_privileged_helper(
             }
         }
         if !line.is_empty() {
-            emit_progress(&progress, plan_id, "log", "stderr", &line);
+            if !is_dpkg_lock_busy_error(&line) {
+                emit_progress(&progress, plan_id, "log", "stderr", &line);
+            }
             errors.push(line);
         }
     }
@@ -594,7 +596,7 @@ pub(crate) fn run_privileged_helper(
         .wait()
         .map_err(|error| format!("无法等待特权 helper：{error}"))?;
     if !status.success() {
-        return Err(format!("特权 helper 操作失败：{}", errors.join("\n")));
+        return Err(helper_failure_message(&errors));
     }
     emit_progress(
         &progress,
@@ -604,6 +606,17 @@ pub(crate) fn run_privileged_helper(
         "操作已成功完成",
     );
     Ok(output)
+}
+
+fn is_dpkg_lock_busy_error(line: &str) -> bool {
+    line.strip_prefix("umanager-helper: ") == Some(DPKG_LOCK_BUSY_ERROR)
+}
+
+fn helper_failure_message(errors: &[String]) -> String {
+    if errors.len() == 1 && is_dpkg_lock_busy_error(&errors[0]) {
+        return "系统正在安装、更新或卸载其他软件。请等它完成后再重试。".to_owned();
+    }
+    format!("特权 helper 操作失败：{}", errors.join("\n"))
 }
 
 fn emit_progress(
@@ -658,6 +671,21 @@ fn unix_timestamp() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shows_a_retry_hint_for_the_helper_lock_error() {
+        let error = format!("umanager-helper: {DPKG_LOCK_BUSY_ERROR}");
+        assert_eq!(
+            helper_failure_message(&[error]),
+            "系统正在安装、更新或卸载其他软件。请等它完成后再重试。"
+        );
+
+        let error = "umanager-helper: dpkg install failed: Permission denied";
+        assert_eq!(
+            helper_failure_message(&[error.to_owned()]),
+            format!("特权 helper 操作失败：{error}")
+        );
+    }
 
     #[test]
     fn rejects_untrusted_plan_identifiers_before_polkit() {

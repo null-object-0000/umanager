@@ -595,8 +595,13 @@ function OperationLogPanel({ events, running }: { events: OperationProgressEvent
   if (events.length === 0) return null;
   const phases = events.filter((event) => event.kind !== "log");
   const logs = events.filter((event) => event.kind === "log");
+  const completed = phases.some((event) => event.kind === "completed");
   return <section className="operation-progress-panel" aria-live="polite">
-    <header><div><span className={running ? "operation-pulse" : "operation-complete-mark"}>{running ? "" : "✓"}</span><div><strong>{running ? "正在执行系统包操作" : "系统包操作已结束"}</strong></div></div></header>
+    <header><div>
+      {running && <span className="operation-pulse"/>}
+      {!running && completed && <span className="operation-complete-mark">✓</span>}
+      <div><strong>{running ? "正在执行系统包操作" : "系统包操作已结束"}</strong></div>
+    </div></header>
     <div className="operation-phase-list">{phases.map((event, index) => <div className={event.kind} key={`${index}-${event.message}`}><span>{event.kind === "completed" ? "✓" : event.kind === "warning" ? "!" : "•"}</span><p>{event.message}</p></div>)}</div>
     <details className="operation-log-details" open={running || undefined}>
       <summary>详细日志 <b>{logs.length}</b></summary>
@@ -1041,7 +1046,8 @@ function UpdateDrawer({ item, job, variantPicker, onEnqueue, onCancelDownload, o
   const [details, setDetails] = useState<ApplicationDetails | null>(null);
   const [downloadPlan, setDownloadPlan] = useState<DownloadPlan | null>(null);
   const [loading, setLoading] = useState(true);
-  const { operationPlan, archivePlan, dryRun, installed, installPhase, error, setError, progressEvents, install } = useSoftwareInstall(applicationId, isArchive, onInstalled, onDismissDownload);
+  const [error, setError] = useState<string | null>(null);
+  const { operationPlan, archivePlan, dryRun, installed, installPhase, error: installError, progressEvents, install } = useSoftwareInstall(applicationId, isArchive, onInstalled, onDismissDownload);
 
   useEffect(() => {
     let disposed = false;
@@ -1079,7 +1085,7 @@ function UpdateDrawer({ item, job, variantPicker, onEnqueue, onCancelDownload, o
   }
   else if (installRunning) { actionLabel = installPhase === "planning" ? "准备中…" : installPhase === "dry-run" ? "复核中…" : "安装中…"; actionDisabled = true; onAction = () => {}; }
   else if (downloading) { actionLabel = "下载中…"; actionDisabled = true; onAction = () => {}; }
-  else if (ready) { actionLabel = "更新"; actionDisabled = false; onAction = () => void install(); }
+  else if (ready) { actionLabel = installError ? "重试更新" : "更新"; actionDisabled = false; onAction = () => { setError(null); void install(); }; }
   else if (queued) { actionLabel = "已排队"; actionDisabled = true; onAction = () => {}; }
   else if (downloadError) { actionLabel = "重试下载"; actionDisabled = !downloadPlan; onAction = () => { setError(null); onEnqueue(); }; }
   else if (hasUpdate) { actionLabel = "下载更新"; actionDisabled = !downloadPlan; onAction = () => { setError(null); onEnqueue(); }; }
@@ -1104,6 +1110,7 @@ function UpdateDrawer({ item, job, variantPicker, onEnqueue, onCancelDownload, o
     canClose={!installRunning}
     onClose={onClose}
   >
+    {installError && <div className="inline-error" role="alert">{installError}</div>}
     {operationPlan && <DependencyGapWarning gap={operationPlan.missingDependencies}/>}
     <OperationLogPanel events={progressEvents} running={installPhase === "installing"}/>
     {done && <p className="operation-success" role="status">✓ {installed?.installedVersion || archivePlan?.payload.installedVersion ? "更新完成" : "安装完成"}</p>}
@@ -1283,7 +1290,7 @@ function InstallDrawer({ offer, job, variantPicker, variantSwitch, onEnqueue, on
   if (done) { actionLabel = "打开"; actionDisabled = !launchable; onAction = onLaunch; }
   else if (installRunning) { actionLabel = installPhase === "planning" ? "准备中…" : installPhase === "dry-run" ? "复核中…" : "安装中…"; actionDisabled = true; onAction = () => {}; }
   else if (downloading) { actionLabel = "下载中…"; actionDisabled = true; onAction = () => {}; }
-  else if (ready) { actionLabel = "安装"; actionDisabled = false; onAction = () => void install(); }
+  else if (ready) { actionLabel = error ? "重试安装" : "安装"; actionDisabled = false; onAction = () => void install(); }
   else if (queued) { actionLabel = "已排队"; actionDisabled = true; onAction = () => {}; }
   else if (downloadError) { actionLabel = "重试下载"; actionDisabled = !downloadPlan; onAction = () => { setError(null); onEnqueue(); }; }
   else { actionLabel = "下载安装包"; actionDisabled = !downloadPlan; onAction = () => { setError(null); onEnqueue(); }; }
@@ -1312,6 +1319,7 @@ function InstallDrawer({ offer, job, variantPicker, variantSwitch, onEnqueue, on
     canClose={!installRunning}
     onClose={onClose}
   >
+    {error && <div className="inline-error" role="alert">{error}</div>}
     {operationPlan && <DependencyGapWarning gap={operationPlan.missingDependencies}/>}
     <OperationLogPanel events={progressEvents} running={installPhase === "installing"}/>
     {done && <p className="operation-success" role="status">✓ {installed?.installedVersion || archivePlan?.payload.installedVersion ? "更新完成" : "安装完成"}</p>}
@@ -1324,7 +1332,6 @@ function InstallDrawer({ offer, job, variantPicker, variantSwitch, onEnqueue, on
       </div>}
       <WhatsNew version={offer.candidateVersion ?? null} seconds={offer.versionUpdatedAtUnixSeconds} notes={offer.releaseNotes} url={offer.releaseNotesUrl}/>
       {downloadError && <div className="inline-error">{downloadError}</div>}
-      {error && !downloadError && <div className="inline-error">{error}</div>}
 
       <details className="tech-disclosure">
         <summary><Icon name="shield"/>安装详情</summary>

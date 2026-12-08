@@ -11,7 +11,9 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 use umanager_catalog::{Application, Catalog, SourceSpec};
-use umanager_plan::{OperationAction, OperationPlan, RemovalAction, RemovalPlan};
+use umanager_plan::{
+    DPKG_LOCK_BUSY_ERROR, OperationAction, OperationPlan, RemovalAction, RemovalPlan,
+};
 
 const APT_CACHE_BIN: &str = "/usr/bin/apt-cache";
 const DPKG_QUERY_BIN: &str = "/usr/bin/dpkg-query";
@@ -1297,6 +1299,7 @@ fn execute_fixed_remove(package_name: &str) -> Result<(), String> {
 }
 
 fn execute_streaming(mut command: Command, label: &str) -> Result<(), String> {
+    let runs_dpkg = command.get_program() == DPKG_BIN;
     emit_progress("phase", "system", &format!("开始执行 {label}"));
     let mut child = command
         .stdout(Stdio::piped())
@@ -1345,12 +1348,27 @@ fn execute_streaming(mut command: Command, label: &str) -> Result<(), String> {
             .cloned()
             .collect::<Vec<_>>()
             .join("\n");
+        if runs_dpkg && is_dpkg_lock_contention(&rendered) {
+            return Err(DPKG_LOCK_BUSY_ERROR.to_owned());
+        }
         if let Some(hint) = dependency_failure_hint(&rendered) {
             return Err(format!("{label} failed: {hint}"));
         }
         return Err(format!("{label} failed: {rendered}"));
     }
     Ok(())
+}
+
+fn is_dpkg_lock_contention(stderr: &str) -> bool {
+    const LOCK_ERRORS: &[&str] = &[
+        "dpkg: error: dpkg frontend lock was locked by ",
+        "dpkg: error: dpkg database lock was locked by ",
+        "dpkg: error: dpkg frontend lock is locked by another process",
+        "dpkg: error: dpkg status database is locked by another process",
+    ];
+    stderr
+        .lines()
+        .any(|line| LOCK_ERRORS.iter().any(|prefix| line.starts_with(prefix)))
 }
 
 /// When `dpkg --install` fails because the package declares dependencies that are
@@ -2399,6 +2417,22 @@ mod tests {
     fn non_dependency_failures_keep_the_original_error() {
         assert!(dependency_failure_hint("dpkg: error: cannot access archive").is_none());
         assert!(dependency_failure_hint("dpkg remove failed for unrelated reasons").is_none());
+    }
+
+    #[test]
+    fn recognizes_lock_contention_without_masking_lock_file_errors() {
+        assert!(is_dpkg_lock_contention(
+            "dpkg: error: dpkg frontend lock was locked by /usr/bin/python3.14 process with pid 2651352\n\nNote: removing the lock file is always wrong"
+        ));
+        assert!(is_dpkg_lock_contention(
+            "dpkg: error: dpkg database lock was locked by another process"
+        ));
+        assert!(is_dpkg_lock_contention(
+            "dpkg: error: dpkg status database is locked by another process"
+        ));
+        assert!(!is_dpkg_lock_contention(
+            "dpkg: error: unable to open/create dpkg frontend lock for directory /var/lib/dpkg: Permission denied"
+        ));
     }
 
     #[test]
