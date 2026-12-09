@@ -25,6 +25,5 @@ describe("website-only native simulation", () => {
   it("exposes only a demo version and no desktop window", async () => {
     expect(await getVersion()).toBe("演示");
     expect(() => getCurrentWebviewWindow()).toThrow("没有桌面窗口权限");
-    expect(await invoke("list_scripts")).toEqual([]);
   });
 });

@@ -7,7 +7,7 @@
 
 ## 项目速览
 
-UManager 是面向 Ubuntu 的个人软件管家：**Tauri 2（Rust 后端 + React 前端）**，管理从厂商官网/官方仓库安装的 `.deb` 应用。系统级安装/卸载全部经**特权 helper**（Polkit，`crates/umanager-helper`）执行，采用不可变计划与特权 dry-run。受管软件在用户点击「安装 / 更新」后连续完成复核与执行（Polkit 用 `auth_admin_keep`，一次会话只弹一次管理员授权）；本地安装包、卸载清理和固件更新保留独立确认。
+UManager 是面向 Ubuntu 的个人软件管家：**Tauri 2（Rust 后端 + React 前端）**，管理从厂商官网/官方仓库安装的 `.deb` 应用。系统级安装/卸载全部经**特权 helper**（Polkit，`crates/umanager-helper`）执行，采用不可变计划与特权 dry-run。受管软件在用户点击「安装 / 更新」后连续完成复核与执行（Polkit 用 `auth_admin_keep`，一次会话只弹一次管理员授权）；本地安装包和卸载清理保留独立确认。
 
 ## 必须遵守的安全不变量（改动前先读）
 

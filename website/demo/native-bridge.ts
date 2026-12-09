@@ -4,7 +4,6 @@ const plans = new Map<string, OperationPlanArtifact>();
 
 /** A browser-only simulation, with no Tauri transport or network access. */
 export async function invoke<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
-  if (command === "list_scripts") return [] as T;
   if (command === "create_operation_plan") {
     const { getDownloadPlan } = await import("../../src/api");
     const applicationId = String(args.applicationId);

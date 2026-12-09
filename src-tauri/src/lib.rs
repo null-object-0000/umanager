@@ -9,7 +9,6 @@ mod dev_tools;
 mod download_queue;
 mod feed;
 mod feed_transport;
-mod firmware;
 mod icon;
 mod installable;
 mod installation;
@@ -19,7 +18,6 @@ mod network;
 mod operation_plan;
 mod package_transport;
 mod scanner;
-mod scripts;
 mod source_engine;
 mod systemd_user_units;
 mod translation;
@@ -451,25 +449,6 @@ async fn open_external_url(url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn list_scripts() -> Vec<scripts::ScriptDefinition> {
-    scripts::list()
-}
-
-#[tauri::command]
-async fn run_script(
-    app: tauri::AppHandle,
-    script_id: String,
-    action_id: String,
-) -> Result<scripts::ScriptRunReport, String> {
-    scripts::run(app, script_id, action_id).await
-}
-
-#[tauri::command]
-async fn stop_script(script_id: String) -> bool {
-    scripts::stop(script_id).await
-}
-
-#[tauri::command]
 async fn set_network_settings(
     app: tauri::AppHandle,
     settings: network::NetworkSettings,
@@ -742,11 +721,6 @@ pub fn run() {
             batch_tasks::review_batch_update,
             batch_tasks::execute_batch_update,
             batch_tasks::cancel_batch_update,
-            firmware::get_firmware_state,
-            firmware::refresh_firmware_metadata,
-            firmware::prepare_firmware_update,
-            firmware::run_firmware_dry_run,
-            firmware::install_device_firmware,
             windows_apps::get_windows_state,
             windows_apps::prepare_windows_operation,
             windows_apps::execute_windows_operation,
@@ -766,9 +740,6 @@ pub fn run() {
             get_feed_source_statuses,
             refresh_feed,
             get_categories,
-            list_scripts,
-            run_script,
-            stop_script,
             scan_packages,
             get_software_catalog,
             fetch_app_icon,

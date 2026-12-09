@@ -3,7 +3,6 @@ import { standaloneDownloads, batchNeedsAttention } from "./taskCenter";
 import { batchActive, batchCandidates, unfinishedIds } from "./batchTasks";
 import type { BatchCandidate } from "./batchTasks";
 import type { BatchTask } from "./types";
-import { FirmwarePage } from "./FirmwarePage";
 import { WindowsConfirmDialog, WindowsRow } from "./WindowsAppsPage";
 import type { WindowsRowAction } from "./WindowsAppsPage";
 import { CardDownloadRing, HeroDownloadProgress, formatBytes } from "./DownloadProgress";
@@ -21,8 +20,8 @@ import { useModalFocus } from "./useModalFocus";
 import antigravityIcon from "./assets/app-icons/antigravity.png";
 import { ArchiveRemovalDialog } from "./ArchiveRemovalDialog";
 import { useSoftwareInstall } from "./useSoftwareInstall";
-import { scanRemovalCleanup, cancelDownload, createLocalDebOperationPlan, createRemovalOperationPlan, enqueueDownload, getDownloadSettings, listDownloads, onDownloadQueueChanged, removeDownload, setDownloadSettings, executeWindowsOperation, getAppIcon, getCategories, getApplicationDetails, getCachedChangelogTranslation, getDevReleases, getNodeGlobalPackages, getDevToolchains, getDevToolchainState, getDevTools, getDevToolState, getDownloadPlan, confirmClose as apiConfirmClose, cancelClose as apiCancelClose, getFeedSourceStatuses, getFeedStatus, getInstallableApplications, getInstallationInfo, getLlmSettings, getNetworkSettings, getPendingLocalDeb, getSoftwareCatalog, getWindowsState, importPendingLocalDeb, installDevTool, installDevVersion, installLocalDeb, launchApplication, launchWindowsApplication, listScripts, notifyDownloadComplete, openExternalUrl, prepareWindowsOperation, refreshFeed, removeManagedPackage, restartApp, runLocalDebDryRun, runRemovalDryRun, scanPackages, setDevDefaultVersion, setDevToolChannel, setLlmSettings, setNetworkSettings, runScript, stopScript, stopWindowsApplication, testLlmConnection, translateChangelog, uninstallDevTool, uninstallDevVersion, updateDevTool } from "./api";
-import type { CleanupScan, CleanupSelection, ApplicationDetails, ArchivePlan, CatalogApplication, CategoryCatalog, ChangelogTranslation, DependencyGap, DevOperationProgress, DevOperationReport, DevRelease, NodeGlobalPackages, DevTool, DevToolchain, DevToolchainState, DevToolProgress, DevToolReport, DevToolState, DownloadJob, DownloadPlan, DownloadProgress, DownloadQueueSettings, DryRunReport, FeedSourceStatus, FeedStatus, InstallableApplication, InstallationInfo, LlmSettings, LocalDebInspection, ManagedPackage, NetworkSettings, OperationExecutionReport, OperationPlanArtifact, OperationProgressEvent, RemovalExecutionReport, RemovalPlanArtifact, ScanResult, ScriptAction, ScriptDefinition, ScriptProgressEvent, UpdateState, WindowsPlan, WindowsSettings, WindowsState } from "./types";
+import { scanRemovalCleanup, cancelDownload, createLocalDebOperationPlan, createRemovalOperationPlan, enqueueDownload, getDownloadSettings, listDownloads, onDownloadQueueChanged, removeDownload, setDownloadSettings, executeWindowsOperation, getAppIcon, getCategories, getApplicationDetails, getCachedChangelogTranslation, getDevReleases, getNodeGlobalPackages, getDevToolchains, getDevToolchainState, getDevTools, getDevToolState, getDownloadPlan, confirmClose as apiConfirmClose, cancelClose as apiCancelClose, getFeedSourceStatuses, getFeedStatus, getInstallableApplications, getInstallationInfo, getLlmSettings, getNetworkSettings, getPendingLocalDeb, getSoftwareCatalog, getWindowsState, importPendingLocalDeb, installDevTool, installDevVersion, installLocalDeb, launchApplication, launchWindowsApplication, notifyDownloadComplete, openExternalUrl, prepareWindowsOperation, refreshFeed, removeManagedPackage, restartApp, runLocalDebDryRun, runRemovalDryRun, scanPackages, setDevDefaultVersion, setDevToolChannel, setLlmSettings, setNetworkSettings, stopWindowsApplication, testLlmConnection, translateChangelog, uninstallDevTool, uninstallDevVersion, updateDevTool } from "./api";
+import type { CleanupScan, CleanupSelection, ApplicationDetails, ArchivePlan, CatalogApplication, CategoryCatalog, ChangelogTranslation, DependencyGap, DevOperationProgress, DevOperationReport, DevRelease, NodeGlobalPackages, DevTool, DevToolchain, DevToolchainState, DevToolProgress, DevToolReport, DevToolState, DownloadJob, DownloadPlan, DownloadProgress, DownloadQueueSettings, DryRunReport, FeedSourceStatus, FeedStatus, InstallableApplication, InstallationInfo, LlmSettings, LocalDebInspection, ManagedPackage, NetworkSettings, OperationExecutionReport, OperationPlanArtifact, OperationProgressEvent, RemovalExecutionReport, RemovalPlanArtifact, ScanResult, UpdateState, WindowsPlan, WindowsSettings, WindowsState } from "./types";
 import { aiButtonLabel, aiMode, canRegenerate, formatCachedOrigin, regenerateButtonLabel, shouldWarnMissingSummary } from "./changelogTranslation";
 import type { AiActionState } from "./changelogTranslation";
 import { findJob, installActionLabel, isActiveStatus, jobPercent, jobProgress, jobStatusLabel, queuedPosition, sortJobs } from "./downloadQueue";
@@ -60,7 +59,7 @@ import wpsIcon from "./assets/app-icons/wps.svg?no-inline";
 import umanagerLogo from "./assets/umanager-logo.png";
 
 type Filter = "all" | "installed" | "updates" | "installable";
-type Page = "tasks" | "firmware" | "installed" | "updates" | "dev" | "scripts" | "settings";
+type Page = "tasks" | "installed" | "updates" | "dev" | "settings";
 const sourceText = { officialRepository: "官方 APT 仓库", officialWebsite: "官网直连", localPackage: "本地 .deb" } as const;
 const iconAssets: Record<string, string> = { antigravity: antigravityIcon, vscode: vscodeIcon, "google-chrome": chromeIcon, chatgpt: chatgptIcon, flclash: flclashIcon, wechat: wechatIcon, wemeet: wemeetIcon, wps: wpsIcon, nodejs: nodejsIcon, rust: rustIcon, claude: claudeIcon, opencode: opencodeIcon, pi: piIcon, codex: codexIcon, dsh: dshIcon, hermes: hermesIcon, uv: uvIcon, pnpm: pnpmIcon, "vibe-usage": vibeUsageIcon, wine: wineIcon, "github-cli": githubCliIcon, feishu: feishuIcon, umanager: umanagerLogo };
 const fallbackIconKey: Record<string, string> = { code: "vscode", "google-chrome-stable": "google-chrome", chatgpt: "chatgpt", flclash: "flclash", wechat: "wechat", wemeet: "wemeet", "wps-office": "wps", "u-manager": "umanager" };
@@ -108,7 +107,7 @@ function appearance(packageName: string) {
   };
 }
 
-function Icon({ name }: { name: "apps" | "source" | "history" | "update" | "download" | "back" | "settings" | "search" | "shield" | "dev" | "script" | "external" | "more" | "chevrons" | "check" }) {
+function Icon({ name }: { name: "apps" | "source" | "history" | "update" | "download" | "back" | "settings" | "search" | "shield" | "dev" | "external" | "chevrons" | "check" }) {
   const paths = {
     apps: <><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></>,
     source: <><path d="M4 7h16M6 3h12l2 4-2 4H6L4 7l2-4Z"/><path d="M7 11v10m10-10v10M4 21h16"/></>,
@@ -120,9 +119,7 @@ function Icon({ name }: { name: "apps" | "source" | "history" | "update" | "down
     search: <><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></>,
     shield: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></>,
     dev: <><path d="M8 6 3 12l5 6M16 6l5 6-5 6M14 4l-4 16"/></>,
-    script: <><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></>,
     external: <><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5"/></>,
-    more: <><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></>,
     // macOS pop-up button indicator (⌃⌄) and the menu state column checkmark.
     chevrons: <><path d="m7 10 5-4 5 4"/><path d="m7 14 5 4 5-4"/></>,
     check: <><path d="m5 12.5 4.5 4.5L19 7.5"/></>,
@@ -132,8 +129,7 @@ function Icon({ name }: { name: "apps" | "source" | "history" | "update" | "down
 
 // macOS 风格 pop-up button：HIG 里「从一组里选一个」用 pop-up（bezel 内显示当前值 +
 // ⌃⌄ 指示器），而不是 pull-down / 原生 <select>（后者展开的是浏览器或 GTK 列表，
-// 离开这套设计语言）。菜单本身复用项目统一的 macOS 菜单外观（`.script-menu`：
-// 圆角 + hairline + shadow-float），当前项在左侧状态列打勾；打开时聚焦当前项，
+// 离开这套设计语言）。菜单当前项在左侧状态列打勾；打开时聚焦当前项，
 // ↑↓ 在项之间移动，Esc 关闭并把焦点还给按钮。
 function SortPopUp({ value, onChange }: { value: SortMode; onChange: (mode: SortMode) => void }) {
   const [open, setOpen] = useState(false);
@@ -174,7 +170,7 @@ function SortPopUp({ value, onChange }: { value: SortMode; onChange: (mode: Sort
       <Icon name="chevrons"/>
     </button>
     {open && <div
-      className="script-menu sort-menu"
+      className="sort-menu"
       role="menu"
       aria-label="排序方式"
       onKeyDown={(event) => {
@@ -1693,119 +1689,6 @@ function DevToolsPage() {
   </main>;
 }
 
-function ScriptLogPanel({ events, running }: { events: ScriptProgressEvent[]; running: boolean }) {
-  if (events.length === 0) return null;
-  const system = events.filter((event) => event.stream === "system");
-  const lines = events.filter((event) => event.stream !== "system");
-  return <section className="operation-progress-panel" aria-live="polite">
-    <header><div><span className={running ? "operation-pulse" : "operation-complete-mark"}>{running ? "" : "✓"}</span><div><strong>{running ? "脚本正在运行" : "脚本已结束"}</strong></div></div></header>
-    {system.length > 0 && <div className="script-system-lines">{system.map((event, index) => <div key={index}>{event.message}</div>)}</div>}
-    <div className="operation-terminal" role="log">{lines.length === 0 ? <span className="terminal-placeholder">等待脚本输出…</span> : lines.map((event, index) => <div className={event.stream} key={index}><span>{event.stream === "stderr" ? "ERR" : "OUT"}</span><code>{event.message}</code></div>)}</div>
-  </section>;
-}
-
-// macOS / App Store style: one prominent primary action per card, all other
-// actions (预览 / 恢复 / 查看状态…) folded into a right-aligned "···" menu.
-function ScriptCard({ script, events, isLogTarget, runningId, onRun, onStop }: {
-  script: ScriptDefinition;
-  events: ScriptProgressEvent[];
-  isLogTarget: boolean;
-  runningId: string | null;
-  onRun: (script: ScriptDefinition, action: ScriptAction) => void;
-  onStop: (scriptId: string) => void;
-}) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-
-  const isRunning = runningId === script.id;
-  const busy = runningId !== null;
-  const primary = script.actions.find((action) => action.id === "run" || action.id === "apply") ?? script.actions[0];
-  const secondary = script.actions.filter((action) => action !== primary);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setMenuOpen(false); };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [menuOpen]);
-
-  return <div className="script-card">
-    <div className="script-card-head">
-      <div className="app-meta"><strong>{script.name}</strong><span className="script-meta">{script.id}</span>{script.description && <p className="app-description">{script.description}</p>}</div>
-      <span className="status-badge upToDate">用户级 · 无 root</span>
-    </div>
-    <div className="script-actions">
-      {isRunning
-        ? <span className="script-running-label">运行中…</span>
-        : <button className="script-primary-action" disabled={busy} onClick={() => onRun(script, primary)}>{primary.label}</button>}
-      {!isRunning && secondary.length > 0 && <div className="script-more" ref={menuRef}>
-        <button className="script-more-button" disabled={busy} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><Icon name="more"/><span>更多</span></button>
-        {menuOpen && <div className="script-menu" role="menu">
-          {secondary.map((action) => <button key={action.id} role="menuitem" disabled={busy} onClick={() => { setMenuOpen(false); onRun(script, action); }}>{action.label}</button>)}
-        </div>}
-      </div>}
-      {isRunning && <button className="dev-action-button danger" onClick={() => onStop(script.id)}>停止</button>}
-    </div>
-    {isLogTarget && events.length > 0 && <ScriptLogPanel events={events} running={isRunning}/>}
-  </div>;
-}
-
-function ScriptsPage() {
-  const [scripts, setScripts] = useState<ScriptDefinition[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [runningId, setRunningId] = useState<string | null>(null);
-  const [logScriptId, setLogScriptId] = useState<string | null>(null);
-  const [events, setEvents] = useState<ScriptProgressEvent[]>([]);
-
-  const refresh = async () => {
-    setLoading(true); setError(null);
-    try { setScripts(await listScripts()); } catch (reason) { setError(String(reason)); } finally { setLoading(false); }
-  };
-  useEffect(() => { void refresh(); }, []);
-
-  const run = async (script: ScriptDefinition, action: ScriptAction) => {
-    setRunningId(script.id); setError(null); setLogScriptId(script.id); setEvents([]);
-    try {
-      await runScript(script.id, action.id, (event) => setEvents((current) => [...current.slice(-499), event]));
-    } catch (reason) {
-      setError(String(reason));
-    } finally {
-      setRunningId((current) => (current === script.id ? null : current));
-    }
-  };
-
-  const stop = async (scriptId: string) => {
-    try { await stopScript(scriptId); } catch (reason) { setError(String(reason)); }
-  };
-
-  return <main className="workspace scripts-workspace">
-    <header className="workspace-header"><div><h1>维护脚本</h1><p>内置维护脚本 · 以当前用户身份运行，不需要 root</p></div><div className="header-actions"><button className="primary-button" onClick={() => void refresh()} disabled={loading}><span className={loading ? "spin" : ""}>↻</span>{loading ? "读取中…" : "重新读取"}</button></div></header>
-    <section className="software-panel script-panel">
-      {error && <div className="message error"><strong>无法读取脚本</strong><span>{error}</span></div>}
-      {loading && !scripts && <div className="empty-state"><span className="loader"/><p>正在读取内置脚本…</p></div>}
-      {scripts && scripts.length === 0 && <div className="empty-state"><p>没有可用的内置脚本。</p></div>}
-      {scripts && scripts.map((script) => <ScriptCard
-        key={script.id}
-        script={script}
-        events={events}
-        isLogTarget={logScriptId === script.id}
-        runningId={runningId}
-        onRun={(target, action) => void run(target, action)}
-        onStop={(scriptId) => void stop(scriptId)}
-      />)}
-    </section>
-  </main>;
-}
-
-
 // ---------------------------------------------------------------------------
 // 「下载」页：后台下载队列的完整视图。安装 / 更新是两阶段的——这里只负责第一阶段
 // （下载 + 校验），用户可以随时离开；第二阶段（锁定计划 + 管理员授权 + dpkg）仍然
@@ -2336,14 +2219,6 @@ export default function App() {
     setPage("dev");
     setUpdatePackage(null); setRemovalPackage(null); setInstallOffer(null); setSelectedDevTool(null);
   };
-  const showScriptsPage = () => {
-    setPage("scripts");
-    setUpdatePackage(null); setRemovalPackage(null); setInstallOffer(null); setSelectedDevTool(null);
-  };
-  const showFirmwarePage = () => {
-    setPage("firmware");
-    setUpdatePackage(null); setRemovalPackage(null); setInstallOffer(null); setSelectedDevTool(null);
-  };
   const showSettingsPage = () => {
     setPage("settings");
     setUpdatePackage(null); setRemovalPackage(null); setInstallOffer(null); setSelectedDevTool(null);
@@ -2440,8 +2315,6 @@ export default function App() {
         <button className={`nav-item ${page === "updates" ? "active" : ""}`} onClick={showUpdatesPage}><Icon name="update"/>更新{updatesCount > 0 && <span className="nav-badge">{updatesCount}</span>}</button>
         <button className={`nav-item ${page === "tasks" ? "active" : ""}`} onClick={showTasksPage}><Icon name="history"/>任务中心{taskCount > 0 && <span className="nav-badge">{taskCount}</span>}</button>
         <div className="nav-section">工具</div>
-        <button className={`nav-item ${page === "firmware" ? "active" : ""}`} onClick={showFirmwarePage}><Icon name="shield"/>固件更新</button>
-        <button className={`nav-item ${page === "scripts" ? "active" : ""}`} onClick={showScriptsPage}><Icon name="script"/>维护脚本</button>
         <button className={`nav-item ${page === "dev" ? "active" : ""}`} onClick={showDevToolsPage}><Icon name="dev"/>开发环境</button>
       </nav>
       <div className="sidebar-spacer"/>
@@ -2509,7 +2382,7 @@ export default function App() {
             ? <DevToolRow tool={item.tool!} state={item.toolState ?? null} category={item.category} onOpen={() => openSoftware(item)} key={item.key}/>
             : item.windows ? <WindowsRow state={item.windows.state} progress={windowsProgress} category={item.category} onOpen={() => setWindowsOpen(true)} onLaunch={() => handleWindowsAction("launch")} onRemove={() => handleWindowsAction("uninstall")} key={item.key}/> : null)}</div>
       </section>
-    </main> : page === "tasks" ? <TasksPage snapshot={batchTasks.snapshot} error={batchTasks.error} jobs={downloadJobs} onSnapshot={batchTasks.apply} onRefresh={() => { void batchTasks.refresh(); void listDownloads().then(applyDownloadJobs).catch((reason) => setNotice(String(reason))); }} onRetry={(batch) => void openBatchPicker(batch)} renderDownloads={(jobs) => <IndividualTasks jobs={jobs} onOpen={openQueuedJob} onRetry={(job) => void enqueueFor(job.applicationId, job.version)} onCancel={(jobId) => void cancelJob(jobId)} onRemove={(jobId) => void dismissJob(jobId)}/>}/> : page === "firmware" ? <FirmwarePage/> : page === "dev" ? <DevToolsPage/> : page === "scripts" ? <ScriptsPage/> : <SettingsPage info={installationInfo} loading={installationInfoLoading} error={installationInfoError} onRefresh={() => void refreshInstallationInfo()}/>}
+    </main> : page === "tasks" ? <TasksPage snapshot={batchTasks.snapshot} error={batchTasks.error} jobs={downloadJobs} onSnapshot={batchTasks.apply} onRefresh={() => { void batchTasks.refresh(); void listDownloads().then(applyDownloadJobs).catch((reason) => setNotice(String(reason))); }} onRetry={(batch) => void openBatchPicker(batch)} renderDownloads={(jobs) => <IndividualTasks jobs={jobs} onOpen={openQueuedJob} onRetry={(job) => void enqueueFor(job.applicationId, job.version)} onCancel={(jobId) => void cancelJob(jobId)} onRemove={(jobId) => void dismissJob(jobId)}/>}/> : page === "dev" ? <DevToolsPage/> : <SettingsPage info={installationInfo} loading={installationInfoLoading} error={installationInfoError} onRefresh={() => void refreshInstallationInfo()}/>}
     {batchPicker && <BatchUpdatePicker candidates={batchPicker.candidates} skipped={batchPicker.skipped} onClose={() => setBatchPicker(null)} onStarted={(snapshot) => { batchTasks.apply(snapshot); setBatchPicker(null); setPage("tasks"); }}/> }
     {updatePackage && <UpdateDrawer item={updatePackage} job={jobOf(updatePackage.packageName)} variantPicker={variantPicker} onEnqueue={() => enqueuePackage(updatePackage.packageName, applicationIdOf(updatePackage.packageName), updatePackage.candidateVersion)} onCancelDownload={() => cancelPackageJob(updatePackage.packageName)} onDismissDownload={() => dismissPackageJob(updatePackage.packageName)} onClose={() => setUpdatePackage(null)} onInstalled={() => void refresh()} onLaunch={() => launchApp(updatePackage.packageName)} onRemove={() => { setUpdatePackage(null); setRemovalPackage(result?.packages.find((pkg) => pkg.packageName === updatePackage.packageName) ?? updatePackage); }}/>}
     {pendingLocalDeb && <LocalDebDialog initial={pendingLocalDeb} onClose={() => setPendingLocalDeb(null)} onInstalled={() => void refresh()}/>}

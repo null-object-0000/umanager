@@ -36,7 +36,7 @@ APT 会自动补装 WebKitGTK、GTK 等运行时依赖。已安装用户可在�
 | 开发环境 | 管理 nvm / Node.js、rustup / Rust，查看各 Node 版本独立的全局 npm 包 |
 | AI 与 CLI 工具 | 管理 Claude Code、Codex CLI、OpenCode 等 AI 编程工具，以及 uv、pnpm 等开发 CLI |
 | Windows 应用 | 在独立 Wine 环境管理企业微信 Windows 版；安装与兼容性边界见使用指南 |
-| 归档应用与固件 | 部分官网 tar.gz 应用安装到用户目录；通过系统 fwupd 检查和更新支持的设备固件 |
+| 归档应用 | 部分官网 tar.gz 应用安装到用户目录 |
 
 受管软件包括 VS Code、Chrome、微信、QQ、飞书、WPS、Apifox、LocalSend 等，具体支持范围与可用版本以客户端及签名数据源为准。它并非整个 APT 软件库的替代品，各类软件的安装方式和支持边界见 [使用指南](docs/USER_GUIDE.md)。
 
@@ -52,7 +52,7 @@ APT 会自动补装 WebKitGTK、GTK 等运行时依赖。已安装用户可在�
 
 ## 文档与贡献
 
-- [使用指南](docs/USER_GUIDE.md)：批量更新、任务中心、彻底清理、Wine、固件与归档应用。
+- [使用指南](docs/USER_GUIDE.md)：批量更新、任务中心、彻底清理、Wine 与归档应用。
 - [开发指南](docs/DEVELOPMENT.md)：环境准备、开发、测试与构建。
 - [架构说明](ARCHITECTURE.md)：数据流、安全模型、签名 feed 与扩展应用。
 - [协作约定](AGENTS.md)：贡献者与 AI 编程 agent 的开发指引。

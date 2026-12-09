@@ -454,8 +454,7 @@ nav { display: grid; gap: 2px; }
 }
 
 /* Sort control — store toolbar right side (the filter segments stay on the left).
-   macOS pop-up button: the bezel shows the current value plus the ⌃⌄ indicator,
-   and the menu reuses the app-wide macOS menu look (`.script-menu`). */
+   The macOS-style pop-up button shows the current value and the ⌃⌄ indicator. */
 .store-sort {
   display: inline-flex;
   align-items: center;
@@ -486,6 +485,41 @@ nav { display: grid; gap: 2px; }
 .sort-popup-button[aria-expanded="true"] { background: var(--gray-200); border-color: var(--hairline-strong); }
 .sort-popup-button:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
 .sort-popup-button .ui-icon { width: 11px; height: 11px; stroke-width: 2.6; color: var(--text-3); }
+
+/* Dropdown menu (macOS context-menu look). */
+.sort-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 150px;
+  padding: 6px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-md);
+  background: #fff;
+  box-shadow: var(--shadow-float);
+}
+.sort-menu button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 32px;
+  padding: 0 11px 0 8px;
+  color: var(--text);
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font-size: var(--fs-base);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  transition: background 0.1s ease;
+}
+.sort-menu button:hover:not(:disabled) { background: var(--accent-soft); }
+.sort-menu button:focus-visible { box-shadow: 0 0 0 2px var(--accent-soft); outline: 0; }
+.sort-menu .sort-menu-check { display: inline-grid; place-items: center; width: 14px; height: 14px; flex: none; color: var(--text); }
+.sort-menu .sort-menu-check .ui-icon { width: 13px; height: 13px; stroke-width: 2.4; }
 
 /* category pill chips */
 .category-bar {
@@ -1445,116 +1479,6 @@ nav { display: grid; gap: 2px; }
 .network-facts { margin-top: 18px; }
 
 /* =============================================================================
-   Scripts
-   ========================================================================== */
-
-.script-panel { overflow: visible; }
-.script-card {
-  padding: 18px 20px;
-  margin-bottom: 14px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-card);
-  background: #fff;
-  box-shadow: var(--shadow-card);
-}
-.script-card:last-child { margin-bottom: 0; }
-.script-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
-.script-card-head .app-meta { flex: 1; }
-.script-card-head .app-meta strong { font-size: var(--fs-md); }
-.script-card-head .script-meta { color: var(--text-3); font-size: var(--fs-sm); }
-.script-card-head .app-description { margin-top: 6px; color: var(--text-2); font-size: var(--fs-base); line-height: 1.5; white-space: normal; overflow: visible; text-overflow: clip; display: block; }
-.script-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
-.script-running-label { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; color: var(--accent); border-radius: var(--radius-pill); background: var(--accent-soft); font-size: var(--fs-base); font-weight: 600; }
-
-/* Primary action — the single most important button (App Store "GET" style). */
-.script-primary-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 96px;
-  height: 32px;
-  padding: 0 18px;
-  color: #fff;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  font-size: var(--fs-base);
-  font-weight: 600;
-  white-space: nowrap;
-  box-shadow: 0 1px 3px rgba(0, 113, 227, 0.28);
-  transition: background 0.12s ease, transform 0.12s ease;
-}
-.script-primary-action:hover:not(:disabled) { background: var(--accent-hover); }
-.script-primary-action:active:not(:disabled) { transform: scale(0.97); }
-.script-primary-action:disabled { background: var(--accent); opacity: 0.5; box-shadow: none; }
-
-/* Overflow "··· 更多" trigger. */
-.script-more { position: relative; display: inline-flex; }
-.script-more-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 13px;
-  color: var(--text-2);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  font-size: var(--fs-base);
-  font-weight: 550;
-  white-space: nowrap;
-  transition: background 0.12s ease, color 0.12s ease;
-}
-.script-more-button:hover:not(:disabled) { background: rgba(0, 0, 0, 0.06); color: var(--text); }
-.script-more-button:disabled { color: var(--text-4); }
-.script-more-button .ui-icon { width: 15px; height: 15px; }
-
-/* Dropdown menu (macOS context-menu look). */
-.script-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 30;
-  min-width: 176px;
-  padding: 6px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-md);
-  background: #fff;
-  box-shadow: var(--shadow-float);
-}
-.script-menu button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 32px;
-  padding: 0 11px;
-  color: var(--text);
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  font-size: var(--fs-base);
-  font-weight: 500;
-  text-align: left;
-  white-space: nowrap;
-  transition: background 0.1s ease;
-}
-.script-menu button:hover:not(:disabled) { background: var(--accent-soft); }
-.script-menu button:focus-visible { box-shadow: 0 0 0 2px var(--accent-soft); outline: 0; }
-.script-menu button:disabled { color: var(--text-4); }
-.script-menu button .ui-icon { width: 15px; height: 15px; flex: none; }
-.script-menu button.danger { color: var(--red-text); }
-.script-menu button.danger:hover:not(:disabled) { background: var(--red-soft); }
-/* Sort pop-up menu: same macOS menu look, plus the state column on the left where
-   macOS marks the current choice. Rules live here (after `.script-menu`) so the
-   overrides win by source order as well as by specificity. */
-.script-menu.sort-menu { min-width: 150px; }
-.script-menu.sort-menu button { gap: 6px; padding: 0 11px 0 8px; }
-.script-menu.sort-menu .sort-menu-check { display: inline-grid; place-items: center; width: 14px; height: 14px; flex: none; color: var(--text); }
-.script-menu.sort-menu .sort-menu-check .ui-icon { width: 13px; height: 13px; stroke-width: 2.4; }
-.script-system-lines { display: grid; gap: 4px; padding: 11px 15px; color: var(--text-2); font-size: var(--fs-sm); line-height: 1.6; border-top: 1px solid var(--hairline); }
-
-/* =============================================================================
    Toast notice
    ========================================================================== */
 
@@ -1691,34 +1615,6 @@ nav { display: grid; gap: 2px; }
 .cleanup-checklist label span { min-width: 0; overflow-wrap: anywhere; }
 .cleanup-checklist small { display: block; margin-top: 4px; color: var(--text-2); }
 .cleanup-warning { color: var(--text-2); }
-
-/* Firmware inventory: system fwupd, independent of the .deb store. */
-.firmware-workspace { overflow-y: auto; }
-.firmware-notice { padding: 14px 18px; background: #f3f6fa; border-radius: 12px; color: #536174; line-height: 1.7; }
-.firmware-summary { color: #637184; margin: 20px 0; }
-.firmware-devices { display: grid; gap: 14px; padding-bottom: 24px; }
-.firmware-card { border: 1px solid #e1e6ed; background: #fff; border-radius: 16px; padding: 20px; min-width: 0; overflow-wrap: anywhere; }
-.firmware-card-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-.firmware-card h2 { font-size: 16px; margin: 0; }
-.firmware-card h3 { font-size: 14px; }
-.firmware-status, .firmware-update-badge { font-size: 12px; padding: 5px 9px; border-radius: 8px; background: #f1f4f8; color: #536174; }
-.firmware-update-badge { background: #e5f4ee; color: #216c50; }
-.firmware-card dl { display: flex; flex-wrap: wrap; gap: 16px 36px; font-size: 13px; }
-.firmware-card dl > div { display: flex; gap: 12px; }
-.firmware-card dt { color: #758194; }
-.firmware-card dd { margin: 0; }
-.firmware-requirements { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #806522; }
-.firmware-error { color: #a33c37; line-height: 1.7; }
-.firmware-release { border-top: 1px solid #e9edf2; margin-top: 16px; padding-top: 4px; font-size: 13px; line-height: 1.7; }
-.firmware-release summary { cursor: pointer; color: #416b99; }
-.firmware-release > button { margin-top: 12px; }
-.firmware-dialog { width: min(680px, calc(100vw - 48px)); max-height: calc(100vh - 64px); overflow: auto; border: 1px solid #e1e6ed; border-radius: 18px; padding: 24px; color: #263346; background: white; box-shadow: 0 24px 90px #14243c40; font-size: 14px; line-height: 1.7; }
-.firmware-dialog::backdrop { background: #17233880; }
-.firmware-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.firmware-dialog h2 { margin: 0; font-size: 20px; }
-.firmware-dialog .plan-confirmation { margin: 18px 0; }
-.firmware-dialog footer { display: flex; justify-content: flex-end; margin-top: 24px; }
-.firmware-log { max-height: 160px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: #f3f6fa; border-radius: 10px; padding: 12px; font-size: 12px; }
 
 /* Batch updates and durable task history. */
 .batch-picker { width: min(680px, calc(100vw - 40px)); max-height: calc(100vh - 64px); padding: 24px; border: 1px solid var(--hairline); border-radius: var(--radius-card); color: var(--text); background: var(--card); box-shadow: var(--shadow-float); overflow: auto; }
