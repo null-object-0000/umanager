@@ -1,6 +1,6 @@
 use serde::Serialize;
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -966,7 +966,7 @@ fn run_streaming(
         .stderr
         .take()
         .ok_or_else(|| "无法读取命令错误输出".to_owned())?;
-    let collected = Arc::new(Mutex::new(Vec::<String>::new()));
+    let collected = Arc::new(Mutex::new(VecDeque::<String>::new()));
 
     let stdout_thread = {
         let collected = Arc::clone(&collected);
@@ -990,12 +990,13 @@ fn run_streaming(
     let output = collected
         .lock()
         .map_err(|_| "无法读取命令输出".to_owned())?
+        .make_contiguous()
         .join("\n");
     if !status.success() {
         if let Some(progress) = progress {
             operation_finished(tool_id, progress, Err("操作失败"));
         }
-        return Err(tail_summary(&output));
+        return Err(failure_summary(&output));
     }
     Ok(output)
 }
@@ -1040,7 +1041,7 @@ fn verify_installed_version(
 fn forward_lines(
     reader: impl Read,
     stream: &'static str,
-    collected: &Arc<Mutex<Vec<String>>>,
+    collected: &Arc<Mutex<VecDeque<String>>>,
     progress: Option<DevToolProgressCallback>,
     tool_id: &str,
 ) {
@@ -1051,9 +1052,10 @@ fn forward_lines(
             continue;
         }
         if let Ok(mut output) = collected.lock() {
-            if output.len() < 200 {
-                output.push(sanitized.clone());
+            if output.len() == 200 {
+                output.pop_front();
             }
+            output.push_back(sanitized.clone());
         }
         if let Some(progress) = &progress {
             progress(DevToolProgress {
@@ -1260,6 +1262,27 @@ fn sanitize_line(input: &str) -> String {
     output
 }
 
+// npm ends network failures with generic proxy advice and a log path.
+// Keep those in the detailed output and surface the actual error code here.
+fn failure_summary(output: &str) -> String {
+    for line in output.lines().rev() {
+        let Some(code) = line.trim().strip_prefix("npm error code ")
+            .or_else(|| line.trim().strip_prefix("npm ERR! code "))
+        else {
+            continue;
+        };
+        let reason = match code.trim() {
+            "ECONNRESET" => "网络连接被重置",
+            "ETIMEDOUT" | "ESOCKETTIMEDOUT" => "网络请求超时",
+            "EAI_AGAIN" | "ENOTFOUND" => "域名解析失败",
+            "ECONNREFUSED" => "连接被拒绝",
+            _ => break,
+        };
+        return format!("npm {reason}（{}）。请重试；若仍失败，请检查网络和 UManager 的代理设置。", code.trim());
+    }
+    tail_summary(output)
+}
+
 fn tail_summary(output: &str) -> String {
     let lines = output.lines().collect::<Vec<_>>();
     lines
@@ -1275,6 +1298,29 @@ fn tail_summary(output: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn npm_network_failure_survives_long_output_and_generic_footer() {
+        let log = "progress\n".repeat(210)
+            + "npm error code ECONNRESET\nnpm error network aborted\n"
+            + "npm error network\nnpm error network If you are behind a proxy...\n"
+            + "npm error A complete log can be found in: /tmp/debug.log";
+        let collected = Arc::new(Mutex::new(VecDeque::new()));
+        forward_lines(log.as_bytes(), "stderr", &collected, None, "dsh");
+        let mut lines = collected.lock().unwrap();
+        assert_eq!(lines.len(), 200);
+        let summary = failure_summary(&lines.make_contiguous().join("\n"));
+        assert!(summary.contains("连接被重置（ECONNRESET）"));
+        assert!(!summary.contains("debug.log"));
+    }
+
+    #[test]
+    fn npm_legacy_network_codes_and_other_command_failures() {
+        assert!(failure_summary("npm ERR! code ETIMEDOUT").contains("超时"));
+        assert_eq!(failure_summary("npm error code EACCES\npermission denied"),
+            "npm error code EACCES · permission denied");
+        assert_eq!(failure_summary("one\ntwo\nthree\nfour"), "two · three · four");
+    }
 
     #[test]
     fn antigravity_cli_uses_the_official_installer_native_update_and_scoped_removal() {
