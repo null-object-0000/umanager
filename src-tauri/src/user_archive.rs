@@ -244,7 +244,20 @@ fn walk_archive(
             return Err(crate::source_engine::CANCELED_ERROR.into());
         }
         let mut entry = entry.map_err(err)?;
-        let path = entry.path().map_err(err)?.into_owned();
+        let mut path = entry.path().map_err(err)?.into_owned();
+        let kind = entry.header().entry_type();
+        // Hub 2.42 renamed its ELF. Keep the signed install path used by
+        // the launcher and AppArmor, and check duplicates after mapping.
+        if app.application_id == "antigravity"
+            && app.package_name == "antigravity-app"
+            && executable == "Antigravity-x64/antigravity"
+            && path == Path::new("Antigravity-x64/antigravity-app")
+        {
+            if !kind.is_file() {
+                return Err("Antigravity 主程序必须是普通文件".into());
+            }
+            path = PathBuf::from(executable);
+        }
         if !safe_relative(&path)
             || path.components().next().map(|c| c.as_os_str()) != Some(top)
             || !seen.insert(path.clone())
@@ -255,7 +268,6 @@ fn walk_archive(
         if path.ancestors().skip(1).any(|p| symlinks.contains(p)) {
             return Err("归档试图通过符号链接写入".into());
         }
-        let kind = entry.header().entry_type();
         let size = entry.size();
         unpacked = unpacked.checked_add(size).ok_or("归档大小溢出")?;
         if unpacked > MAX_UNPACKED {
@@ -386,8 +398,14 @@ fn walk_archive(
     if decoder.limit() == 0 {
         return Err("归档流超过解压上限".into());
     }
-    if !found_executable || !found_version || !found_icon {
-        return Err("归档缺少主程序、版本文件或图标".into());
+    if !found_executable {
+        return Err(format!("归档缺少主程序：{executable}"));
+    }
+    if !found_version {
+        return Err("归档缺少版本文件".into());
+    }
+    if !found_icon {
+        return Err(format!("归档缺少图标：{icon_path}"));
     }
     Ok(())
 }
@@ -819,18 +837,26 @@ mod tests {
         path
     }
     fn fixture(root: &Path, version: &str, machine: u16, extra: Option<(&str, &str)>) -> PathBuf {
+        fixture_with_executable(root, version, machine, extra, spec(&app()).unwrap().0)
+    }
+    fn fixture_with_executable(
+        root: &Path,
+        version: &str,
+        machine: u16,
+        extra: Option<(&str, &str)>,
+        executable: &str,
+    ) -> PathBuf {
         let path = root.join("test.tar.gz");
         let mut tar = tar::Builder::new(GzEncoder::new(
             File::create(&path).unwrap(),
             Compression::fast(),
         ));
-        let executable = spec(&app()).unwrap().0.to_owned();
         let mut elf = vec![0u8; 32];
         elf[..6].copy_from_slice(b"\x7fELF\x02\x01");
         elf[18..20].copy_from_slice(&machine.to_le_bytes());
         let manifest = format!("{{\"version\":\"{version}\"}}");
         for (name, bytes) in [
-            (executable.as_str(), elf.as_slice()),
+            (executable, elf.as_slice()),
             (
                 "Antigravity-x64/resources/app/package.json",
                 manifest.as_bytes(),
@@ -858,6 +884,36 @@ mod tests {
         }
         tar.into_inner().unwrap().finish().unwrap();
         path
+    }
+    #[test]
+    fn hub_renamed_elf_keeps_launcher_path_and_checks() {
+        let root = temp();
+        let mut app = fixture_app();
+        let cancel = crate::source_engine::never_cancel();
+        let renamed = "Antigravity-x64/antigravity-app";
+        let original = "Antigravity-x64/antigravity";
+        let version = "2.42.0";
+        let path = fixture_with_executable(&root, version, 62, None, renamed);
+        walk_archive(&app, &path, version, None, &cancel).unwrap();
+        walk_archive(&app, &path, version, Some(&root), &cancel).unwrap();
+        assert!(root.join(original).is_file());
+        assert!(!root.join(renamed).exists());
+        app.application_id = "other".into();
+        assert!(walk_archive(&app, &path, version, None, &cancel).is_err());
+        let app = fixture_app();
+        let path = fixture_with_executable(&root, version, 183, None, renamed);
+        assert!(
+            walk_archive(&app, &path, version, None, &cancel)
+                .unwrap_err()
+                .contains("ELF")
+        );
+        let path = fixture_with_executable(&root, version, 62, Some((original, "target")), renamed);
+        assert!(
+            walk_archive(&app, &path, version, None, &cancel)
+                .unwrap_err()
+                .contains("重复路径")
+        );
+        fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn validates_version_architecture_and_contained_links() {
